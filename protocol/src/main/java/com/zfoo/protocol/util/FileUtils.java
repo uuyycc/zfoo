@@ -236,6 +236,30 @@ public abstract class FileUtils {
         }
     }
 
+    public static void deleteFilesBySuffix(final File file, String suffix) {
+        if (file.isDirectory()) {
+            var files = file.listFiles();
+            if (files != null) {
+                for (var subFile : files) {
+                    deleteFilesBySuffix(subFile, suffix);
+                }
+            }
+            files = file.listFiles();
+            if (files != null && files.length == 0) {
+                if (!file.delete()) {
+                    throw new RuntimeException("Unable to delete file directory: " + file);
+                }
+            }
+        } else {
+            boolean filePresent = file.exists();
+            if (filePresent && file.getName().endsWith(suffix)) {
+                if (!file.delete()) {
+                    throw new RuntimeException("Unable to delete file: " + file);
+                }
+            }
+        }
+    }
+
     // ------------------------------------------------复制文件------------------------------------------------
     /**
      * Copies a file to a new location.

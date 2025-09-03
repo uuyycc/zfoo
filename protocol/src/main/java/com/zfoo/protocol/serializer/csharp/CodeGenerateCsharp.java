@@ -61,7 +61,7 @@ public class CodeGenerateCsharp implements ICodeGenerate {
     @Override
     public void init(GenerateOperation generateOperation) {
         protocolOutputPath = FileUtils.joinPath(generateOperation.getProtocolPath(), protocolOutputRootPath);
-        FileUtils.deleteFile(new File(protocolOutputPath));
+        FileUtils.deleteFilesBySuffix(new File(protocolOutputPath), ".cs");
 
         csSerializerMap.put(BoolSerializer.INSTANCE, new CsBoolSerializer());
         csSerializerMap.put(ByteSerializer.INSTANCE, new CsByteSerializer());
