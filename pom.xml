@@ -42,7 +42,7 @@
     </scm>
 
     <modules>
-        <module>boot</module>
+<!--        <module>boot</module>-->
         <module>event</module>
         <module>hotswap</module>
         <module>monitor</module>
