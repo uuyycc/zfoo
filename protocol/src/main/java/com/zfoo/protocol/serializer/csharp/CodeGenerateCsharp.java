@@ -323,55 +323,56 @@ public class CodeGenerateCsharp implements ICodeGenerate {
         typeName = typeName.replace(" Boolean ", " bool ");
         typeName = typeName.replaceAll("[B|b]oolean\\[", "bool[");
         typeName = typeName.replace("<Boolean", "<bool");
-        typeName = typeName.replace("Boolean>", "bool>");
+        typeName = typeName.replace(", Boolean>", ", bool>");
 
         // 将Byte转为byte
         typeName = typeName.replace(" Byte ", " byte ");
         typeName = typeName.replace("Byte[", "byte[");
-        typeName = typeName.replace("Byte>", "byte>");
+        typeName = typeName.replace(", Byte>", ", byte>");
         typeName = typeName.replace("<Byte", "<byte");
 
         // 将Short转为short
         typeName = typeName.replace(" Short ", " short ");
         typeName = typeName.replace("Short[", "short[");
-        typeName = typeName.replace("Short>", "short>");
+        typeName = typeName.replace(", Short>", ", short>");
         typeName = typeName.replace("<Short", "<short");
 
         // 将Integer转为int
         typeName = typeName.replace(" Integer ", " int ");
         typeName = typeName.replace("Integer[", "int[");
-        typeName = typeName.replace("Integer>", "int>");
+        typeName = typeName.replace(", Integer>", ", int>");
         typeName = typeName.replace("<Integer", "<int");
 
 
         // 将Long转为long
         typeName = typeName.replace(" Long ", " long ");
         typeName = typeName.replace("Long[", "long[");
-        typeName = typeName.replace("Long>", "long>");
-        typeName = typeName.replace("<Long", "<long");
+        typeName = typeName.replace(", Long>", ", long>");
+        typeName = typeName.replace("<Long>", "<long>");
+        typeName = typeName.replace("<Long,", "<long,");
 
         // 将Float转为float
         typeName = typeName.replace(" Float ", " float ");
         typeName = typeName.replace("Float[", "float[");
-        typeName = typeName.replace("Float>", "float>");
+        typeName = typeName.replace(", Float>", ", float>");
         typeName = typeName.replace("<Float", "<float");
 
         // 将Double转为double
         typeName = typeName.replace(" Double ", " double ");
         typeName = typeName.replace("Double[", "double[");
-        typeName = typeName.replace("Double>", "double>");
+        typeName = typeName.replace(", Double>", ", double>");
         typeName = typeName.replace("<Double", "<double");
 
         // 将Character转为Char
         typeName = typeName.replace(" Character ", " char ");
         typeName = typeName.replace("Character[", "char[");
-        typeName = typeName.replace("Character>", "char>");
+        typeName = typeName.replace(", Character>", ", char>");
         typeName = typeName.replace("<Character", "<char");
 
         // 将String转为string
         typeName = typeName.replace("String ", "string ");
         typeName = typeName.replace("String[", "string[");
-        typeName = typeName.replace("String>", "string>");
+        typeName = typeName.replace(", String>", ", string>");
         typeName = typeName.replace("<String", "<string");
 
         // 将Map转为Dictionary
