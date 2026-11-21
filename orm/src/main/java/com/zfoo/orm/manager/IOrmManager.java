@@ -42,6 +42,8 @@ public interface IOrmManager {
 
     Collection<IEntityCache<?, ?>> getAllEntityCaches();
 
+    String collectionName(Class<? extends IEntity<?>> entityClazz);
+
     /**
      * 基于对象的orm操作
      */

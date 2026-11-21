@@ -269,7 +269,8 @@ public class OrmManager implements IOrmManager {
         return Collections.unmodifiableCollection(entityCachesMap.values());
     }
 
-    private String collectionName(Class<? extends IEntity<?>> entityClazz) {
+    @Override
+    public String collectionName(Class<? extends IEntity<?>> entityClazz) {
         var collectionName = collectionNameMap.get(entityClazz);
         if (collectionName == null) {
             collectionName = StringUtils.substringBeforeLast(StringUtils.uncapitalize(entityClazz.getSimpleName()), "Entity");
