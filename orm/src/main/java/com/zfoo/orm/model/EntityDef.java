@@ -14,6 +14,7 @@ package com.zfoo.orm.model;
 
 import com.zfoo.orm.config.PersisterStrategy;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -34,9 +35,17 @@ public class EntityDef {
 
     private Map<String, IndexTextDef> indexTextDefMap;
 
+    private List<CompoundIndexDef> compoundIndexes = List.of();
 
     public static EntityDef valueOf(boolean threadSafe, int cacheSize, long expireMillisecond
             , PersisterStrategy persisterStrategy, Map<String, IndexDef> indexDefMap, Map<String, IndexTextDef> indexTextDefMap) {
+        return valueOf(threadSafe, cacheSize, expireMillisecond, persisterStrategy, indexDefMap, indexTextDefMap,
+                List.of());
+    }
+
+    public static EntityDef valueOf(boolean threadSafe, int cacheSize, long expireMillisecond,
+                                   PersisterStrategy persisterStrategy, Map<String, IndexDef> indexDefMap,
+                                   Map<String, IndexTextDef> indexTextDefMap, List<CompoundIndexDef> compoundIndexes) {
         var entityDef = new EntityDef();
         entityDef.threadSafe = threadSafe;
         entityDef.cacheSize = cacheSize;
@@ -44,6 +53,7 @@ public class EntityDef {
         entityDef.persisterStrategy = persisterStrategy;
         entityDef.indexDefMap = indexDefMap;
         entityDef.indexTextDefMap = indexTextDefMap;
+        entityDef.compoundIndexes = List.copyOf(compoundIndexes);
         return entityDef;
     }
 
@@ -69,5 +79,9 @@ public class EntityDef {
 
     public Map<String, IndexTextDef> getIndexTextDefMap() {
         return indexTextDefMap;
+    }
+
+    public List<CompoundIndexDef> getCompoundIndexes() {
+        return compoundIndexes;
     }
 }

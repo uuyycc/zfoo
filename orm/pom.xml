@@ -15,6 +15,7 @@
         <spring.version>6.2.6</spring.version>
         <spring.boot.version>3.4.5</spring.boot.version>
         <junit.version>4.13.2</junit.version>
+        <skipTests>true</skipTests>
         <!-- bytecode enhancement -->
         <javassist.version>3.30.2-GA</javassist.version>
         <bytebuddy.version>1.17.6</bytebuddy.version>
@@ -160,7 +161,7 @@
                 <configuration>
                     <threadCount>8</threadCount>
                     <argLine>-Dfile.encoding=${file.encoding}</argLine>
-                    <skipTests>true</skipTests>
+                    <skipTests>${skipTests}</skipTests>
                 </configuration>
             </plugin>
 

@@ -20,6 +20,7 @@ import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
+import com.mongodb.client.model.Collation;
 import com.mongodb.client.model.IndexOptions;
 import com.mongodb.client.model.Indexes;
 import com.zfoo.orm.OrmContext;
@@ -147,7 +148,19 @@ public class OrmManager implements IOrmManager {
         mongoClient = MongoClients.create(mongoBuilder.build());
         mongodbDatabase = mongoClient.getDatabase(hostConfig.getDatabase());
 
-        // 创建索引
+        try {
+            createIndexes(entityDefMap, hostConfig.getDatabase());
+        } catch (RuntimeException e) {
+            try {
+                mongoClient.close();
+            } catch (RuntimeException closeError) {
+                e.addSuppressed(closeError);
+            }
+            throw e;
+        }
+    }
+
+    private void createIndexes(Map<Class<? extends IEntity<?>>, EntityDef> entityDefMap, String databaseName) {
         for (var entry : entityDefMap.entrySet()) {
             var entityClass = entry.getKey();
             var entityDef = entry.getValue();
@@ -160,8 +173,9 @@ public class OrmManager implements IOrmManager {
                     var hasIndex = false;
                     for (var document : collection.listIndexes()) {
                         var keyDocument = (Document) document.get("key");
-                        if (keyDocument.containsKey(fieldName)) {
+                        if (keyDocument.size() == 1 && keyDocument.get(fieldName) instanceof Number) {
                             hasIndex = true;
+                            break;
                         }
                     }
                     if (!hasIndex) {
@@ -174,7 +188,7 @@ public class OrmManager implements IOrmManager {
                                 ? collection.createIndex(Indexes.ascending(fieldName), indexOptions)
                                 : collection.createIndex(Indexes.descending(fieldName), indexOptions);
                         logger.info("Database:[{}] collection:[{}] auto created field index:[{}][{}] ascending:[{}] unique:[{}]"
-                                , hostConfig.getDatabase(), entityClass.getSimpleName(), fieldName, indexName, isAscending, isUnique);
+                                , databaseName, entityClass.getSimpleName(), fieldName, indexName, isAscending, isUnique);
                     }
                 }
             }
@@ -188,16 +202,25 @@ public class OrmManager implements IOrmManager {
                     var fieldName = indexTextDef.getKey();
                     var hasIndex = false;
                     for (var document : collection.listIndexes()) {
-                        var keyDocument = (Document) document.get("key");
-                        if (keyDocument.containsKey(fieldName)) {
+                        var weights = document.get("weights", Document.class);
+                        if (weights != null && weights.containsKey(fieldName)) {
                             hasIndex = true;
+                            break;
                         }
                     }
                     if (!hasIndex) {
-                        String indexName = collection.createIndex(Indexes.text(fieldName));
-                        logger.info("Database:[{}] collection:[{}] auto created text index:[{}][{}]", hostConfig.getDatabase(), entityClass.getSimpleName(), fieldName, indexName);
+                        // MongoDB text indexes require simple collation even if the collection uses a different default.
+                        var options = new IndexOptions().collation(Collation.builder().locale("simple").build());
+                        String indexName = collection.createIndex(Indexes.text(fieldName), options);
+                        logger.info("Database:[{}] collection:[{}] auto created text index:[{}][{}]",
+                                databaseName, entityClass.getSimpleName(), fieldName, indexName);
                     }
                 }
+            }
+            var compoundIndexes = entityDef.getCompoundIndexes();
+            if (!compoundIndexes.isEmpty()) {
+                var collection = mongodbDatabase.getCollection(collectionName(entityClass), entityClass);
+                CompoundIndexManager.create(mongodbDatabase, collection, compoundIndexes);
             }
         }
     }
@@ -422,7 +445,8 @@ public class OrmManager implements IOrmManager {
             indexTextDefMap.put(field.getName(), indexTextDef);
         }
 
-        return EntityDef.valueOf(!hasUnsafeCollection, cacheStrategy.getSize(), cacheStrategy.getExpireMillisecond(), persisterStrategy, indexDefMap, indexTextDefMap);
+        return EntityDef.valueOf(!hasUnsafeCollection, cacheStrategy.getSize(), cacheStrategy.getExpireMillisecond(),
+                persisterStrategy, indexDefMap, indexTextDefMap, CompoundIndexManager.definitions(clazz));
     }
 
     private void checkIdField(Class<?> clazz) {
