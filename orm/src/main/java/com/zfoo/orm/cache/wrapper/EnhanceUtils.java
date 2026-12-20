@@ -20,7 +20,6 @@ import javassist.ClassClassPath;
 import javassist.ClassPool;
 import javassist.CtClass;
 import javassist.CtMethod;
-import org.bson.types.ObjectId;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -65,10 +64,8 @@ public abstract class EnhanceUtils {
             return "((Double)$1).doubleValue()";
         } else if (idType == Double.class) {
             return "(Double)$1";
-        } else if (idType == String.class) {
-            return "(String)$1";
         } else {
-            return StringUtils.format("({})$1", ObjectId.class.getName());
+            return StringUtils.format("({})$1", idType.getName());
         }
     }
 

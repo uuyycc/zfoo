@@ -42,6 +42,7 @@ import com.zfoo.protocol.collection.CollectionUtils;
 import com.zfoo.protocol.exception.RunException;
 import com.zfoo.protocol.util.*;
 import org.bson.Document;
+import org.bson.UuidRepresentation;
 import org.bson.codecs.configuration.CodecRegistries;
 import org.bson.codecs.pojo.Conventions;
 import org.bson.codecs.pojo.PojoCodecProvider;
@@ -107,18 +108,7 @@ public class OrmManager implements IOrmManager {
             allEntityCachesUsableMap.put(entityClass, false);
         }
 
-        var pojoCodecProvider = PojoCodecProvider.builder()
-                .automatic(true)
-                .conventions(List.of(Conventions.ANNOTATION_CONVENTION, AnnotationConvention.INSTANCE))
-                .register(new MapCodecProvider())
-                .build();
-        var codecRegistry = CodecRegistries.fromRegistries(MongoClientSettings.getDefaultCodecRegistry(),
-                CodecRegistries.fromProviders(pojoCodecProvider));
-
-        var mongoBuilder = MongoClientSettings
-                .builder()
-                .codecRegistry(codecRegistry);
-
+        var mongoBuilder = mongoClientBuilder();
         // 设置数据库地址
         var hostConfig = ormConfig.getHost();
         if (CollectionUtils.isNotEmpty(hostConfig.getAddress())) {
@@ -160,6 +150,20 @@ public class OrmManager implements IOrmManager {
             }
             throw e;
         }
+    }
+
+    static MongoClientSettings.Builder mongoClientBuilder() {
+        var pojoCodecProvider = PojoCodecProvider.builder()
+                .automatic(true)
+                .conventions(List.of(Conventions.ANNOTATION_CONVENTION, AnnotationConvention.INSTANCE))
+                .register(new MapCodecProvider())
+                .build();
+        var codecRegistry = CodecRegistries.fromRegistries(MongoClientSettings.getDefaultCodecRegistry(),
+                CodecRegistries.fromProviders(pojoCodecProvider));
+
+        return MongoClientSettings.builder()
+                .uuidRepresentation(UuidRepresentation.STANDARD)
+                .codecRegistry(codecRegistry);
     }
 
     /** Apply the same entity indexes to a custom collection as during ORM startup. */
@@ -457,8 +461,10 @@ public class OrmManager implements IOrmManager {
             idFiledValue = RandomUtils.randomString(10);
         } else if (idFieldType.equals(ObjectId.class)) {
             idFiledValue = new ObjectId();
+        } else if (idFieldType.equals(UUID.class)) {
+            idFiledValue = UUID.randomUUID();
         } else {
-            throw new RunException("orm id field only supports int long float double String ObjectId");
+            throw new RunException("orm id field only supports int long float double String ObjectId UUID");
         }
 
         ReflectionUtils.makeAccessible(idField);
@@ -629,6 +635,7 @@ public class OrmManager implements IOrmManager {
     }
 
     private boolean isBaseType(Class<?> clazz) {
-        return clazz.isPrimitive() || Number.class.isAssignableFrom(clazz) || String.class.isAssignableFrom(clazz);
+        return clazz.isPrimitive() || Number.class.isAssignableFrom(clazz)
+                || String.class.isAssignableFrom(clazz) || clazz == UUID.class;
     }
 }
