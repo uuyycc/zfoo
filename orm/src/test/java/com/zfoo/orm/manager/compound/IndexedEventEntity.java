@@ -24,6 +24,7 @@ import com.zfoo.orm.model.IEntity;
 @CompoundIndex(fields = {@IndexField(value = "createdAt", ascending = false), @IndexField("owner")})
 @CompoundIndex(fields = {@IndexField("owner"), @IndexField("reference")}, unique = true,
         partialFilterExpression = "{'reference': {'$type': 'string'}}")
+@CompoundIndex(fields = @IndexField("pending._id"), sparse = true)
 public class IndexedEventEntity implements IEntity<String> {
 
     @Id
@@ -41,6 +42,17 @@ public class IndexedEventEntity implements IEntity<String> {
     private String token;
 
     private String reference;
+
+    @Index(ascending = true, unique = false, expireAfterSeconds = 0)
+    private java.util.Date expireAt;
+
+    public java.util.Date getExpireAt() {
+        return expireAt;
+    }
+
+    public void setExpireAt(java.util.Date expireAt) {
+        this.expireAt = expireAt;
+    }
 
     public String getToken() {
         return token;

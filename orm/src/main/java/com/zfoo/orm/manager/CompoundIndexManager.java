@@ -30,6 +30,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 final class CompoundIndexManager {
@@ -49,8 +50,10 @@ final class CompoundIndexManager {
             }
 
             var fields = annotation.fields();
-            if (fields.length < 2 || fields.length > 32) {
-                throw new RunException("Compound index [{}] on [{}] requires 2 to 32 fields", name, entity.getName());
+            if (fields.length == 0 || fields.length > 32
+                    || (fields.length == 1 && !fields[0].value().contains("."))) {
+                throw new RunException("Compound index [{}] on [{}] requires 2 to 32 fields or one nested path",
+                        name, entity.getName());
             }
             var keys = new LinkedHashMap<String, Integer>();
             for (var field : fields) {
@@ -65,7 +68,7 @@ final class CompoundIndexManager {
                 }
             }
             var definition = CompoundIndexDef.fromAnnotation(entity, name, keys, annotation.unique(),
-                    annotation.sparse(), annotation.partialFilterExpression());
+                    annotation.sparse(), annotation.partialFilterExpression(), annotation.expireAfterSeconds());
             var effectiveName = indexName(definition);
             if (!names.add(effectiveName)) {
                 throw new RunException("Duplicate compound index name [{}] on [{}]", effectiveName, entity.getName());
@@ -100,6 +103,9 @@ final class CompoundIndexManager {
             }
             var keys = new Document(definition.keys());
             var options = new IndexOptions().unique(definition.unique());
+            if (definition.expireAfterSeconds() >= 0) {
+                options.expireAfter(definition.expireAfterSeconds(), TimeUnit.SECONDS);
+            }
             if (definition.sparse()) {
                 options.sparse(true);
             }
@@ -132,7 +138,7 @@ final class CompoundIndexManager {
                     && !index.getBoolean("hidden", false)
                     && !index.getBoolean("prepareUnique", false)
                     && Objects.equals(definition.partialFilterExpression(), index.get("partialFilterExpression"))
-                    && !index.containsKey("expireAfterSeconds")
+                    && matchesTtl(definition.expireAfterSeconds(), index)
                     && Objects.equals(collation, index.get("collation", Document.class));
             if (matches && (sameName || definition.name().isEmpty())) {
                 return true;
@@ -146,6 +152,14 @@ final class CompoundIndexManager {
                     name, namespace, definition, conflict);
         }
         return false;
+    }
+
+    private static boolean matchesTtl(long seconds, Document index) {
+        if (seconds < 0) {
+            return !index.containsKey("expireAfterSeconds");
+        }
+        // listIndexes can return different BSON numeric types for the same interval.
+        return index.get("expireAfterSeconds") instanceof Number value && value.doubleValue() == seconds;
     }
 
     private static String indexName(CompoundIndexDef definition) {

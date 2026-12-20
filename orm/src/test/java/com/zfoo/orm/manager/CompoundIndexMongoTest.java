@@ -75,7 +75,10 @@ public class CompoundIndexMongoTest {
     public void createsAllIndexTypesAndEnforcesCompoundUniqueness() {
         var initial = applyIndexes();
         var first = indexes();
-        assertEquals(7, first.size());
+        assertEquals(9, first.size());
+        assertEquals(0L, ((Number) first.get("expireAt_1").get("expireAfterSeconds")).longValue());
+        assertEquals(new Document("pending._id", 1), first.get("pending._id_1").get("key"));
+        assertTrue(first.get("pending._id_1").getBoolean("sparse"));
         assertEquals(new Document("owner", 1), first.get("owner_1").get("key"));
         assertEquals(new Document("body", 1), first.get("body_text").get("weights"));
         assertEquals(List.of(Map.entry("owner", 1), Map.entry("body", -1)),
@@ -104,7 +107,7 @@ public class CompoundIndexMongoTest {
 
         var existing = indexes();
         var after = applyIndexes();
-        assertEquals(7, after.size());
+        assertEquals(9, after.size());
         assertEquals(existing.get("owner_body"), after.get("owner_body"));
         assertEquals(existing.get("existing_custom_name"), after.get("existing_custom_name"));
         assertFalse(after.containsKey("createdAt_-1_owner_1"));
@@ -144,6 +147,16 @@ public class CompoundIndexMongoTest {
         var error = assertThrows(RunException.class, this::applyIndexes);
         assertTrue(error.getMessage().contains("token_1"));
         assertEquals(before, indexes().get("token_1"));
+    }
+
+    @Test
+    public void rejectsTtlMismatchWithoutChangingExistingIndex() {
+        collection().createIndex(new Document("expireAt", 1),
+                new IndexOptions().expireAfter(60L, java.util.concurrent.TimeUnit.SECONDS));
+        var before = indexes().get("expireAt_1");
+        var error = assertThrows(RunException.class, this::applyIndexes);
+        assertTrue(error.getMessage().contains("expireAt_1"));
+        assertEquals(before, indexes().get("expireAt_1"));
     }
 
     @Test

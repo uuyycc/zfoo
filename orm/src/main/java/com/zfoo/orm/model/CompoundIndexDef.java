@@ -23,7 +23,12 @@ import java.util.Map;
  * The key map retains the declaration order.
  */
 public record CompoundIndexDef(String name, Map<String, Integer> keys, boolean unique,
-                               boolean sparse, Document partialFilterExpression) {
+                               boolean sparse, Document partialFilterExpression, long expireAfterSeconds) {
+
+    public CompoundIndexDef(String name, Map<String, Integer> keys, boolean unique,
+                            boolean sparse, Document partialFilterExpression) {
+        this(name, keys, unique, sparse, partialFilterExpression, -1);
+    }
 
     public CompoundIndexDef(String name, Map<String, Integer> keys, boolean unique) {
         this(name, keys, unique, false, null);
@@ -31,8 +36,19 @@ public record CompoundIndexDef(String name, Map<String, Integer> keys, boolean u
 
     public static CompoundIndexDef fromAnnotation(Class<?> entity, String name, Map<String, Integer> keys,
                                                   boolean unique, boolean sparse, String filter) {
+        return fromAnnotation(entity, name, keys, unique, sparse, filter, -1);
+    }
+
+    public static CompoundIndexDef fromAnnotation(Class<?> entity, String name, Map<String, Integer> keys,
+                                                  boolean unique, boolean sparse, String filter, long ttl) {
+        if (ttl < -1 || ttl > Integer.MAX_VALUE) {
+            throw new RunException("Invalid expireAfterSeconds [{}] for [{}] on [{}]", ttl, keys, entity.getName());
+        }
+        if (ttl >= 0 && (keys.size() != 1 || keys.containsKey("_id"))) {
+            throw new RunException("TTL requires one non-_id field for [{}] on [{}]", keys, entity.getName());
+        }
         if (filter.isEmpty()) {
-            return new CompoundIndexDef(name, keys, unique, sparse, null);
+            return new CompoundIndexDef(name, keys, unique, sparse, null, ttl);
         }
         if (sparse) {
             throw new RunException("Cannot combine sparse and partialFilterExpression for [{}] on [{}]",
@@ -47,7 +63,7 @@ public record CompoundIndexDef(String name, Map<String, Integer> keys, boolean u
         if (expression.isEmpty()) {
             throw new RunException("Empty partialFilterExpression for [{}] on [{}]", keys, entity.getName());
         }
-        return new CompoundIndexDef(name, keys, unique, false, expression);
+        return new CompoundIndexDef(name, keys, unique, false, expression, ttl);
     }
 
     public CompoundIndexDef {

@@ -46,6 +46,8 @@ public class CompoundIndexManagerTest {
 
     @Test
     public void rejectsInvalidDeclarationsBeforeConnecting() {
+        assertInvalid(CompoundTtl.class, "TTL requires one");
+        assertInvalid(InvalidTtl.class, "Invalid expireAfterSeconds");
         assertInvalid(OnlyOneField.class, "requires 2 to 32 fields");
         assertInvalid(InvalidPath.class, "Invalid compound index field");
         assertInvalid(DuplicateField.class, "Duplicate compound index field");
@@ -134,4 +136,10 @@ public class CompoundIndexManagerTest {
 
     @CompoundIndex(fields = {@IndexField("a"), @IndexField("b")}, partialFilterExpression = "{}")
     private static class EmptyFilter {}
+
+    @CompoundIndex(fields = {@IndexField("a"), @IndexField("b")}, expireAfterSeconds = 0)
+    private static class CompoundTtl {}
+
+    @CompoundIndex(fields = @IndexField("meta.when"), expireAfterSeconds = -2)
+    private static class InvalidTtl {}
 }

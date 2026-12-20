@@ -22,7 +22,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Declares an ordered MongoDB index on two or more fields of this entity's collection.
+ * Declares an ordered MongoDB index on one nested path or two or more fields of this entity's collection.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
@@ -45,4 +45,7 @@ public @interface CompoundIndex {
 
     /** MongoDB partialFilterExpression as Extended JSON. An empty string disables filtering. */
     String partialFilterExpression() default "";
+
+    /** Single date field only. Zero expires at the stored date. -1 disables TTL. */
+    long expireAfterSeconds() default -1;
 }

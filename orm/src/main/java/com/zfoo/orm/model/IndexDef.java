@@ -39,7 +39,7 @@ public class IndexDef {
             return new CompoundIndexDef("", keys, unique);
         }
         return CompoundIndexDef.fromAnnotation(field.getDeclaringClass(), "", keys, unique,
-                annotation.sparse(), annotation.partialFilterExpression());
+                annotation.sparse(), annotation.partialFilterExpression(), annotation.expireAfterSeconds());
     }
 
     public Field getField() {

@@ -33,4 +33,7 @@ public @interface Index {
 
     /** MongoDB partialFilterExpression as Extended JSON. An empty string disables filtering. */
     String partialFilterExpression() default "";
+
+    /** Single date field only. Zero expires at the stored date. -1 disables TTL. */
+    long expireAfterSeconds() default -1;
 }
