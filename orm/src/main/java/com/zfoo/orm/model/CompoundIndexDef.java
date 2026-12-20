@@ -12,6 +12,9 @@
 
 package com.zfoo.orm.model;
 
+import com.zfoo.protocol.exception.RunException;
+import org.bson.Document;
+
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -19,7 +22,33 @@ import java.util.Map;
 /**
  * The key map retains the declaration order.
  */
-public record CompoundIndexDef(String name, Map<String, Integer> keys, boolean unique) {
+public record CompoundIndexDef(String name, Map<String, Integer> keys, boolean unique,
+                               boolean sparse, Document partialFilterExpression) {
+
+    public CompoundIndexDef(String name, Map<String, Integer> keys, boolean unique) {
+        this(name, keys, unique, false, null);
+    }
+
+    public static CompoundIndexDef fromAnnotation(Class<?> entity, String name, Map<String, Integer> keys,
+                                                  boolean unique, boolean sparse, String filter) {
+        if (filter.isEmpty()) {
+            return new CompoundIndexDef(name, keys, unique, sparse, null);
+        }
+        if (sparse) {
+            throw new RunException("Cannot combine sparse and partialFilterExpression for [{}] on [{}]",
+                    keys, entity.getName());
+        }
+        Document expression;
+        try {
+            expression = Document.parse(filter);
+        } catch (RuntimeException e) {
+            throw new RunException("Invalid partialFilterExpression for [{}] on [{}]", keys, entity.getName(), e);
+        }
+        if (expression.isEmpty()) {
+            throw new RunException("Empty partialFilterExpression for [{}] on [{}]", keys, entity.getName());
+        }
+        return new CompoundIndexDef(name, keys, unique, false, expression);
+    }
 
     public CompoundIndexDef {
         keys = Collections.unmodifiableMap(new LinkedHashMap<>(keys));

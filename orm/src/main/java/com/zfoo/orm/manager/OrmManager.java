@@ -32,6 +32,7 @@ import com.zfoo.orm.config.CacheStrategy;
 import com.zfoo.orm.config.OrmConfig;
 import com.zfoo.orm.config.PersisterStrategy;
 import com.zfoo.orm.convention.AnnotationConvention;
+import com.zfoo.orm.model.CompoundIndexDef;
 import com.zfoo.orm.model.EntityDef;
 import com.zfoo.orm.model.IEntity;
 import com.zfoo.orm.model.IndexDef;
@@ -149,7 +150,8 @@ public class OrmManager implements IOrmManager {
         mongodbDatabase = mongoClient.getDatabase(hostConfig.getDatabase());
 
         try {
-            createIndexes(entityDefMap, hostConfig.getDatabase());
+            entityDefMap.forEach((entity, definition) -> createIndexes(mongodbDatabase,
+                    mongodbDatabase.getCollection(collectionName(entity), entity), definition));
         } catch (RuntimeException e) {
             try {
                 mongoClient.close();
@@ -160,67 +162,38 @@ public class OrmManager implements IOrmManager {
         }
     }
 
-    private void createIndexes(Map<Class<? extends IEntity<?>>, EntityDef> entityDefMap, String databaseName) {
-        for (var entry : entityDefMap.entrySet()) {
-            var entityClass = entry.getKey();
-            var entityDef = entry.getValue();
-            var indexDefMap = entityDef.getIndexDefMap();
-            if (CollectionUtils.isNotEmpty(indexDefMap)) {
-                var collection = mongodbDatabase.getCollection(collectionName(entityClass), entityClass);
-                for (var indexDef : indexDefMap.entrySet()) {
-                    var fieldName = indexDef.getKey();
-                    var index = indexDef.getValue();
-                    var hasIndex = false;
-                    for (var document : collection.listIndexes()) {
-                        var keyDocument = (Document) document.get("key");
-                        if (keyDocument.size() == 1 && keyDocument.get(fieldName) instanceof Number) {
-                            hasIndex = true;
-                            break;
-                        }
-                    }
-                    if (!hasIndex) {
-                        var isUnique = index.isUnique();
-                        var isAscending = index.isAscending();
+    /** Apply the same entity indexes to a custom collection as during ORM startup. */
+    public static void createIndexes(MongoDatabase database, MongoCollection<?> collection, EntityDef entityDef) {
+        var indexes = new ArrayList<CompoundIndexDef>();
+        if (CollectionUtils.isNotEmpty(entityDef.getIndexDefMap())) {
+            entityDef.getIndexDefMap().values().forEach(field -> indexes.add(field.definition()));
+        }
+        indexes.addAll(entityDef.getCompoundIndexes());
+        if (!indexes.isEmpty()) {
+            CompoundIndexManager.create(database, collection, indexes);
+        }
 
-                        var indexOptions = new IndexOptions();
-                        indexOptions.unique(isUnique);
-                        String indexName = isAscending
-                                ? collection.createIndex(Indexes.ascending(fieldName), indexOptions)
-                                : collection.createIndex(Indexes.descending(fieldName), indexOptions);
-                        logger.info("Database:[{}] collection:[{}] auto created field index:[{}][{}] ascending:[{}] unique:[{}]"
-                                , databaseName, entityClass.getSimpleName(), fieldName, indexName, isAscending, isUnique);
+        var indexTextDefMap = entityDef.getIndexTextDefMap();
+        if (CollectionUtils.isNotEmpty(indexTextDefMap)) {
+            AssertionUtils.isTrue(indexTextDefMap.size() == 1
+                    , StringUtils.format("A collection can have only one text index [{}]", JsonUtils.object2String(indexTextDefMap.keySet())));
+            for (var indexTextDef : indexTextDefMap.entrySet()) {
+                var fieldName = indexTextDef.getKey();
+                var hasIndex = false;
+                for (var document : collection.listIndexes()) {
+                    var weights = document.get("weights", Document.class);
+                    if (weights != null && weights.containsKey(fieldName)) {
+                        hasIndex = true;
+                        break;
                     }
                 }
-            }
-
-            var indexTextDefMap = entityDef.getIndexTextDefMap();
-            if (CollectionUtils.isNotEmpty(indexTextDefMap)) {
-                AssertionUtils.isTrue(indexTextDefMap.size() == 1
-                        , StringUtils.format("A collection can have only one text index [{}]", JsonUtils.object2String(indexTextDefMap.keySet())));
-                var collection = mongodbDatabase.getCollection(collectionName(entityClass), entityClass);
-                for (var indexTextDef : indexTextDefMap.entrySet()) {
-                    var fieldName = indexTextDef.getKey();
-                    var hasIndex = false;
-                    for (var document : collection.listIndexes()) {
-                        var weights = document.get("weights", Document.class);
-                        if (weights != null && weights.containsKey(fieldName)) {
-                            hasIndex = true;
-                            break;
-                        }
-                    }
-                    if (!hasIndex) {
-                        // MongoDB text indexes require simple collation even if the collection uses a different default.
-                        var options = new IndexOptions().collation(Collation.builder().locale("simple").build());
-                        String indexName = collection.createIndex(Indexes.text(fieldName), options);
-                        logger.info("Database:[{}] collection:[{}] auto created text index:[{}][{}]",
-                                databaseName, entityClass.getSimpleName(), fieldName, indexName);
-                    }
+                if (!hasIndex) {
+                    // MongoDB text indexes require simple collation even if the collection uses a different default.
+                    var options = new IndexOptions().collation(Collation.builder().locale("simple").build());
+                    String indexName = collection.createIndex(Indexes.text(fieldName), options);
+                    logger.info("Database:[{}] collection:[{}] auto created text index:[{}][{}]",
+                            database.getName(), collection.getNamespace().getCollectionName(), fieldName, indexName);
                 }
-            }
-            var compoundIndexes = entityDef.getCompoundIndexes();
-            if (!compoundIndexes.isEmpty()) {
-                var collection = mongodbDatabase.getCollection(collectionName(entityClass), entityClass);
-                CompoundIndexManager.create(mongodbDatabase, collection, compoundIndexes);
             }
         }
     }

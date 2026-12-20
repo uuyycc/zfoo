@@ -22,6 +22,8 @@ import com.zfoo.orm.model.IEntity;
 @CompoundIndex(name = "owner_body", unique = true,
         fields = {@IndexField("owner"), @IndexField(value = "body", ascending = false)})
 @CompoundIndex(fields = {@IndexField(value = "createdAt", ascending = false), @IndexField("owner")})
+@CompoundIndex(fields = {@IndexField("owner"), @IndexField("reference")}, unique = true,
+        partialFilterExpression = "{'reference': {'$type': 'string'}}")
 public class IndexedEventEntity implements IEntity<String> {
 
     @Id
@@ -34,6 +36,27 @@ public class IndexedEventEntity implements IEntity<String> {
     private String body;
 
     private long createdAt;
+
+    @Index(ascending = true, unique = true, sparse = true)
+    private String token;
+
+    private String reference;
+
+    public String getToken() {
+        return token;
+    }
+
+    public void setToken(String token) {
+        this.token = token;
+    }
+
+    public String getReference() {
+        return reference;
+    }
+
+    public void setReference(String reference) {
+        this.reference = reference;
+    }
 
     @Override
     public String id() {

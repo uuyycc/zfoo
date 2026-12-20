@@ -51,6 +51,9 @@ public class CompoundIndexManagerTest {
         assertInvalid(DuplicateField.class, "Duplicate compound index field");
         assertInvalid(DuplicateName.class, "Duplicate compound index name");
         assertInvalid(DuplicateKeys.class, "Duplicate compound index keys");
+        assertInvalid(IncompatibleOptions.class, "Cannot combine sparse");
+        assertInvalid(InvalidFilter.class, "Invalid partialFilterExpression");
+        assertInvalid(EmptyFilter.class, "Empty partialFilterExpression");
     }
 
     @Test
@@ -121,4 +124,14 @@ public class CompoundIndexManagerTest {
     @CompoundIndex(name = "second", fields = {@IndexField("owner"), @IndexField("body")})
     private static class DuplicateKeys {
     }
+
+    @CompoundIndex(fields = {@IndexField("a"), @IndexField("b")}, sparse = true,
+            partialFilterExpression = "{'a': true}")
+    private static class IncompatibleOptions {}
+
+    @CompoundIndex(fields = {@IndexField("a"), @IndexField("b")}, partialFilterExpression = "{")
+    private static class InvalidFilter {}
+
+    @CompoundIndex(fields = {@IndexField("a"), @IndexField("b")}, partialFilterExpression = "{}")
+    private static class EmptyFilter {}
 }

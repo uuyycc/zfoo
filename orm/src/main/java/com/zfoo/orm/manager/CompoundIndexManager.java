@@ -64,12 +64,15 @@ final class CompoundIndexManager {
                     throw new RunException("Duplicate compound index field [{}] on [{}]", path, entity.getName());
                 }
             }
-            var definition = new CompoundIndexDef(name, keys, annotation.unique());
+            var definition = CompoundIndexDef.fromAnnotation(entity, name, keys, annotation.unique(),
+                    annotation.sparse(), annotation.partialFilterExpression());
             var effectiveName = indexName(definition);
             if (!names.add(effectiveName)) {
                 throw new RunException("Duplicate compound index name [{}] on [{}]", effectiveName, entity.getName());
             }
             if (definitions.stream().anyMatch(existing -> existing.unique() == definition.unique()
+                    && existing.sparse() == definition.sparse()
+                    && Objects.equals(existing.partialFilterExpression(), definition.partialFilterExpression())
                     && sameKeys(existing.keys(), definition.keys()))) {
                 throw new RunException("Duplicate compound index keys [{}] on [{}]", keys, entity.getName());
             }
@@ -97,15 +100,21 @@ final class CompoundIndexManager {
             }
             var keys = new Document(definition.keys());
             var options = new IndexOptions().unique(definition.unique());
+            if (definition.sparse()) {
+                options.sparse(true);
+            }
+            if (definition.partialFilterExpression() != null) {
+                options.partialFilterExpression(definition.partialFilterExpression());
+            }
             if (!definition.name().isEmpty()) {
                 options.name(definition.name());
             }
             try {
                 var name = collection.createIndex(keys, options);
-                logger.info("Collection [{}] created compound index [{}] keys [{}] unique [{}]",
+                logger.info("Collection [{}] created index [{}] keys [{}] unique [{}]",
                         collection.getNamespace(), name, keys, definition.unique());
             } catch (MongoException e) {
-                throw new RunException("Cannot create compound index [{}] on [{}] with keys [{}] and unique [{}]",
+                throw new RunException("Cannot create index [{}] on [{}] with keys [{}] and unique [{}]",
                         indexName(definition), collection.getNamespace(), keys, definition.unique(), e);
             }
         }
@@ -119,10 +128,10 @@ final class CompoundIndexManager {
             var sameName = name.equals(index.getString("name"));
             var matches = sameKeys(definition.keys(), index.get("key", Document.class))
                     && definition.unique() == index.getBoolean("unique", false)
-                    && !index.getBoolean("sparse", false)
+                    && definition.sparse() == index.getBoolean("sparse", false)
                     && !index.getBoolean("hidden", false)
                     && !index.getBoolean("prepareUnique", false)
-                    && !index.containsKey("partialFilterExpression")
+                    && Objects.equals(definition.partialFilterExpression(), index.get("partialFilterExpression"))
                     && !index.containsKey("expireAfterSeconds")
                     && Objects.equals(collation, index.get("collation", Document.class));
             if (matches && (sameName || definition.name().isEmpty())) {
@@ -133,9 +142,8 @@ final class CompoundIndexManager {
             }
         }
         if (conflict != null) {
-            throw new RunException("Compound index [{}] on [{}] expects keys [{}] and unique [{}]"
-                    + " with the default collection collation, but found [{}]",
-                    name, namespace, definition.keys(), definition.unique(), conflict);
+            throw new RunException("Index [{}] on [{}] expects [{}] with default collation, but found [{}]",
+                    name, namespace, definition, conflict);
         }
         return false;
     }

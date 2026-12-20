@@ -22,7 +22,6 @@ import com.mongodb.client.model.Collation;
 import com.mongodb.client.model.CollationStrength;
 import com.mongodb.client.model.CreateCollectionOptions;
 import com.mongodb.client.model.IndexOptions;
-import com.zfoo.orm.config.HostConfig;
 import com.zfoo.orm.config.OrmConfig;
 import com.zfoo.orm.manager.compound.IndexedEventEntity;
 import com.zfoo.protocol.exception.RunException;
@@ -59,8 +58,6 @@ public class CompoundIndexMongoTest {
         database = client.getDatabase("zfoo_compound_" + UUID.randomUUID().toString().replace("-", ""));
 
         config = new OrmConfig();
-        config.setHost(HostConfig.valueOf(database.getName(), "", "", Map.of("local", address), ""));
-        config.setEntityPackage(IndexedEventEntity.class.getPackageName());
         config.setCaches(List.of());
         config.setPersisters(List.of());
     }
@@ -76,9 +73,9 @@ public class CompoundIndexMongoTest {
 
     @Test
     public void createsAllIndexTypesAndEnforcesCompoundUniqueness() {
-        var initial = startOrm();
+        var initial = applyIndexes();
         var first = indexes();
-        assertEquals(5, first.size());
+        assertEquals(7, first.size());
         assertEquals(new Document("owner", 1), first.get("owner_1").get("key"));
         assertEquals(new Document("body", 1), first.get("body_text").get("weights"));
         assertEquals(List.of(Map.entry("owner", 1), Map.entry("body", -1)),
@@ -92,7 +89,7 @@ public class CompoundIndexMongoTest {
                 event("3", "bob", "start")));
         var error = assertThrows(MongoWriteException.class, () -> collection.insertOne(event("4", "alice", "start")));
         assertEquals(ErrorCategory.DUPLICATE_KEY, error.getError().getCategory());
-        assertEquals(initial, startOrm());
+        assertEquals(initial, applyIndexes());
     }
 
     @Test
@@ -106,14 +103,47 @@ public class CompoundIndexMongoTest {
                 new IndexOptions().name("existing_custom_name"));
 
         var existing = indexes();
-        var after = startOrm();
-        assertEquals(5, after.size());
+        var after = applyIndexes();
+        assertEquals(7, after.size());
         assertEquals(existing.get("owner_body"), after.get("owner_body"));
         assertEquals(existing.get("existing_custom_name"), after.get("existing_custom_name"));
         assertFalse(after.containsKey("createdAt_-1_owner_1"));
         assertTrue(after.containsKey("owner_1"));
         assertTrue(after.containsKey("body_text"));
-        assertEquals(after, startOrm());
+        assertEquals(after, applyIndexes());
+    }
+
+    @Test
+    public void sparseAndPartialUniquenessSurviveRestart() {
+        var indexes = applyIndexes();
+        var sparse = indexes.get("token_1");
+        assertTrue(sparse.getBoolean("sparse"));
+        assertTrue(sparse.getBoolean("unique"));
+        var partial = indexes.get("owner_1_reference_1");
+        assertTrue(partial.getBoolean("unique"));
+        assertEquals(new Document("reference", new Document("$type", "string")),
+                partial.get("partialFilterExpression"));
+
+        var events = collection();
+        events.insertOne(event("1", "a", "first").append("token", "x").append("reference", "r"));
+        events.insertOne(event("2", "b", "second").append("reference", "r"));
+        events.insertOne(event("3", "a", "third").append("reference", null));
+        events.insertOne(event("4", "a", "fourth").append("reference", null));
+        for (var duplicate : List.of(event("5", "b", "fifth").append("token", "x"),
+                event("6", "a", "sixth").append("reference", "r"))) {
+            var error = assertThrows(MongoWriteException.class, () -> events.insertOne(duplicate));
+            assertEquals(ErrorCategory.DUPLICATE_KEY, error.getError().getCategory());
+        }
+        assertEquals(indexes, applyIndexes());
+    }
+
+    @Test
+    public void rejectsIncompatibleSingleFieldIndexWithoutReplacingIt() {
+        collection().createIndex(new Document("token", 1), new IndexOptions().unique(true));
+        var before = indexes().get("token_1");
+        var error = assertThrows(RunException.class, this::applyIndexes);
+        assertTrue(error.getMessage().contains("token_1"));
+        assertEquals(before, indexes().get("token_1"));
     }
 
     @Test
@@ -122,19 +152,19 @@ public class CompoundIndexMongoTest {
                 new IndexOptions().name("owner_body").unique(true));
         var before = indexes().get("owner_body");
 
-        var error = assertThrows(RunException.class, this::startOrm);
+        var error = assertThrows(RunException.class, this::applyIndexes);
         assertTrue(error.getMessage().contains(database.getName() + "." + COLLECTION));
         assertTrue(error.getMessage().contains("owner_body"));
         assertEquals(before, indexes().get("owner_body"));
     }
 
-    private Map<String, Document> startOrm() {
+    private Map<String, Document> applyIndexes() {
         var manager = new OrmManager();
         manager.setOrmConfig(config);
-        manager.initBefore();
-        try (var ignored = manager.mongoClient()) {
-            return indexes();
-        }
+        // Exercise the startup index code without starting cache schedulers outside a Spring context.
+        var definition = manager.parserEntityDef(IndexedEventEntity.class);
+        OrmManager.createIndexes(database, collection(), definition);
+        return indexes();
     }
 
     private MongoCollection<Document> collection() {

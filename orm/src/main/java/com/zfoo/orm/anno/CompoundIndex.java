@@ -39,4 +39,10 @@ public @interface CompoundIndex {
      * An empty name lets MongoDB generate the name.
      */
     String name() default "";
+
+    /** Omit documents missing the indexed fields. Cannot be combined with a partial filter. */
+    boolean sparse() default false;
+
+    /** MongoDB partialFilterExpression as Extended JSON. An empty string disables filtering. */
+    String partialFilterExpression() default "";
 }

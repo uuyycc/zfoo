@@ -12,7 +12,10 @@
 
 package com.zfoo.orm.model;
 
+import com.zfoo.orm.anno.Index;
+
 import java.lang.reflect.Field;
+import java.util.Map;
 
 /**
  * @author godotg
@@ -27,6 +30,16 @@ public class IndexDef {
         this.field = field;
         this.ascending = ascending;
         this.unique = unique;
+    }
+
+    public CompoundIndexDef definition() {
+        var annotation = field.getAnnotation(Index.class);
+        var keys = Map.of(field.getName(), ascending ? 1 : -1);
+        if (annotation == null) {
+            return new CompoundIndexDef("", keys, unique);
+        }
+        return CompoundIndexDef.fromAnnotation(field.getDeclaringClass(), "", keys, unique,
+                annotation.sparse(), annotation.partialFilterExpression());
     }
 
     public Field getField() {

@@ -28,4 +28,9 @@ public @interface Index {
 
     boolean unique();
 
+    /** Omit documents missing the indexed fields. Cannot be combined with a partial filter. */
+    boolean sparse() default false;
+
+    /** MongoDB partialFilterExpression as Extended JSON. An empty string disables filtering. */
+    String partialFilterExpression() default "";
 }
